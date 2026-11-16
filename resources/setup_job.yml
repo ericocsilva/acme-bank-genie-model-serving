@@ -1,0 +1,85 @@
+resources:
+  jobs:
+    acme_setup:
+      name: "ACME Bank - Setup Genie + Model Serving"
+      description: >-
+        Gera dados fictícios de CRM, treina e registra o modelo de sucesso de
+        campanha, publica o endpoint de Model Serving, cria as funções SQL
+        (ai_query), cria/atualiza o Genie Agent e, opcionalmente, o Supervisor Agent.
+      max_concurrent_runs: 1
+      timeout_seconds: 5400
+      parameters:
+        - name: catalog
+          default: ${var.catalog}
+        - name: schema
+          default: ${resources.schemas.acme_crm.name}
+        - name: model_endpoint_name
+          default: ${var.model_endpoint_name}
+        - name: num_clientes
+          default: ${var.num_clientes}
+        - name: warehouse_id
+          default: ${var.warehouse_id}
+        - name: genie_title
+          default: ${var.genie_title}
+        - name: create_supervisor
+          default: ${var.create_supervisor}
+        - name: supervisor_name
+          default: ${var.supervisor_name}
+
+      environments:
+        - environment_key: default
+          spec:
+            environment_version: "4"
+            dependencies:
+              - scikit-learn==1.5.2
+              - mlflow>=3.1
+              - databricks-sdk>=0.60
+
+      tasks:
+        - task_key: gerar_dados
+          environment_key: default
+          spark_python_task:
+            python_file: ../src/01_gerar_dados.py
+            parameters: ["{{job.parameters.catalog}}", "{{job.parameters.schema}}", "{{job.parameters.num_clientes}}"]
+
+        - task_key: treinar_modelo
+          depends_on: [{task_key: gerar_dados}]
+          environment_key: default
+          spark_python_task:
+            python_file: ../src/02_treinar_modelo.py
+            parameters: ["{{job.parameters.catalog}}", "{{job.parameters.schema}}"]
+
+        - task_key: publicar_endpoint
+          depends_on: [{task_key: treinar_modelo}]
+          environment_key: default
+          spark_python_task:
+            python_file: ../src/03_publicar_endpoint.py
+            parameters: ["{{job.parameters.catalog}}", "{{job.parameters.schema}}", "{{job.parameters.model_endpoint_name}}"]
+
+        - task_key: criar_funcoes
+          depends_on: [{task_key: publicar_endpoint}]
+          environment_key: default
+          spark_python_task:
+            python_file: ../src/04_criar_funcoes.py
+            parameters: ["{{job.parameters.catalog}}", "{{job.parameters.schema}}", "{{job.parameters.model_endpoint_name}}"]
+
+        - task_key: criar_genie_agent
+          depends_on: [{task_key: criar_funcoes}]
+          environment_key: default
+          spark_python_task:
+            python_file: ../src/05_criar_genie_agent.py
+            parameters: ["{{job.parameters.catalog}}", "{{job.parameters.schema}}", "{{job.parameters.warehouse_id}}", "{{job.parameters.genie_title}}"]
+
+        - task_key: supervisor_habilitado
+          depends_on: [{task_key: criar_genie_agent}]
+          condition_task:
+            op: EQUAL_TO
+            left: "{{job.parameters.create_supervisor}}"
+            right: "true"
+
+        - task_key: criar_supervisor
+          depends_on: [{task_key: supervisor_habilitado, outcome: "true"}]
+          environment_key: default
+          spark_python_task:
+            python_file: ../src/06_criar_supervisor.py
+            parameters: ["{{job.parameters.catalog}}", "{{job.parameters.schema}}", "{{job.parameters.genie_title}}", "{{job.parameters.supervisor_name}}"]

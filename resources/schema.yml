@@ -1,0 +1,6 @@
+resources:
+  schemas:
+    acme_crm:
+      catalog_name: ${var.catalog}
+      name: ${var.schema}
+      comment: "ACME Bank - CRM agêntico: dados fictícios, modelo de sucesso de campanha e funções para o Genie Agent."

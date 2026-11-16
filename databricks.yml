@@ -1,0 +1,54 @@
+bundle:
+  name: acme-bank-genie-model-serving
+
+include:
+  - resources/*.yml
+
+variables:
+  catalog:
+    description: Catálogo Unity Catalog onde o schema da demo será criado.
+  schema:
+    description: Schema da demo (tabelas, modelo e funções).
+    default: acme_crm
+  warehouse_id:
+    description: ID do SQL Warehouse (serverless) usado pelo Genie Agent.
+  model_endpoint_name:
+    description: Nome do endpoint de Model Serving do modelo de sucesso de campanha.
+    default: acme-campaign-success
+  num_clientes:
+    description: Quantidade de clientes fictícios gerados.
+    default: "20000"
+  create_supervisor:
+    description: >-
+      "true" cria o Supervisor Agent (Agent Bricks). Em Brazil South exige
+      Cross-Geo processing habilitado; use "false" para manter 100% na região.
+    default: "false"
+  genie_title:
+    description: Título do Genie Agent criado pela demo.
+    default: ACME CRM - Campanhas
+  supervisor_name:
+    description: Nome do Supervisor Agent (único no workspace).
+    default: ACME CRM Supervisor de Campanhas
+
+targets:
+  # Desenvolvimento: o host vem do perfil da CLI (--profile).
+  # Informe catalog e warehouse_id com --var=... ou no arquivo local
+  # .databricks/bundle/dev/variable-overrides.json (fora do git). Ver docs/01.
+  dev:
+    mode: development
+    default: true
+    variables:
+      create_supervisor: "true"
+
+  # Exemplo de alvo para outro workspace (ex.: Azure Brazil South sem Cross-Geo).
+  # Substitua os placeholders <...> e rode:
+  #   databricks bundle deploy -t brazil --profile <perfil>
+  brazil:
+    mode: production
+    workspace:
+      host: https://<workspace-brazil-south>.azuredatabricks.net
+      root_path: /Workspace/Shared/.bundle/${bundle.name}/${bundle.target}
+    variables:
+      catalog: <catalogo>
+      warehouse_id: <warehouse_id>
+      create_supervisor: "false"
