@@ -9,8 +9,9 @@ Todo o ambiente da demo é publicado por um único bundle (`databricks.yml`). O 
 | Databricks CLI | >= 0.250 (`databricks --version`) |
 | Workspace | Unity Catalog habilitado, jobs serverless e SQL Warehouse **serverless** |
 | Permissões | `CREATE SCHEMA` no catálogo, permissão para criar endpoints de Model Serving e Genie Agents |
-| Previews (Admin → Previews) | **Managed MCP Servers**, apenas para o doc 05 |
-| Cross-Geo (apenas Brazil South) | Apenas para o Supervisor Agent (doc 05b). Ver doc 06 |
+| Previews (Admin → Previews) | **Managed MCP Servers** (docs 05, 05b e 08); **user authorization** para Databricks Apps (doc 07) |
+| Grants de metastore admin | `EXECUTE` em `system.ai.genie_one_mcp` para usar o Genie One via MCP (doc 08) |
+| Cross-Geo (apenas Brazil South) | Supervisor Agent (doc 05b) e Genie One (doc 08). Ver doc 06 |
 
 ## 2. Autenticação
 
@@ -45,7 +46,10 @@ Variáveis disponíveis:
 | `model_endpoint_name` | Nome do endpoint de Model Serving | `acme-campaign-success` |
 | `num_clientes` | Quantidade de clientes fictícios | `20000` |
 | `create_supervisor` | `"true"` cria o Supervisor Agent | `"false"` |
-| `genie_title` / `supervisor_name` | Nomes dos agentes | `ACME CRM - Campanhas` / `ACME CRM Supervisor de Campanhas` |
+| `genie_title` / `genie_title_carteira` / `supervisor_name` | Nomes dos agentes | `ACME CRM - Campanhas` / `ACME CRM - Carteira e Relacionamento` / `ACME CRM Supervisor de Campanhas` |
+| `principal_restrito` / `uf_restrita` | Usuário, SP ou grupo que verá só uma UF (doc 07) | vazio / `RJ` |
+| `llm_endpoint` | LLM orquestrador do app | `databricks-claude-sonnet-4-5` |
+| `app_name` | Nome do Databricks App | `acme-crm-assistente` |
 
 Para descobrir o ID do warehouse:
 
@@ -79,7 +83,7 @@ databricks bundle run acme_setup -t brazil --profile acme-br
 ## 5. O que o job `acme_setup` faz
 
 ```text
-gerar_dados ─► treinar_modelo ─► publicar_endpoint ─► criar_funcoes ─► criar_genie_agent ─► [create_supervisor?] ─► criar_supervisor
+gerar_dados ─► treinar_modelo ─► publicar_endpoint ─► criar_funcoes ─► aplicar_seguranca ─► criar_genie_agent ─► [create_supervisor?] ─► criar_supervisor
 ```
 
 | Task | Script | Resultado |
@@ -88,8 +92,11 @@ gerar_dados ─► treinar_modelo ─► publicar_endpoint ─► criar_funcoes 
 | `treinar_modelo` | `src/02_treinar_modelo.py` | Modelo `modelo_sucesso_campanha` no UC, com alias `champion` |
 | `publicar_endpoint` | `src/03_publicar_endpoint.py` | Endpoint de Model Serving (CPU Small, scale-to-zero) |
 | `criar_funcoes` | `src/04_criar_funcoes.py` | Funções `prever_sucesso_campanha` e `pontuar_publico_campanha` (`ai_query`) |
-| `criar_genie_agent` | `src/05_criar_genie_agent.py` | Genie Agent com as tabelas e as funções como *SQL functions* |
-| `criar_supervisor` | `src/06_criar_supervisor.py` | (opcional) Supervisor Agent com as tools Genie e função UC |
+| `aplicar_seguranca` | `src/04b_seguranca_carteira.py` | `acesso_carteira`, row filter e máscara em `clientes`, `quem_sou_eu()` e `minha_carteira()` |
+| `criar_genie_agent` | `src/05_criar_genie_agent.py` | Genie Agents **Campanhas** (com as funções do modelo) e **Carteira e Relacionamento** |
+| `criar_supervisor` | `src/06_criar_supervisor.py` | (opcional) Supervisor Agent com os dois Genie Agents e as funções UC |
+
+O Databricks App (`resources/app.yml`) é criado pelo `bundle deploy`. Para publicar o código e iniciar o app, rode `databricks bundle run acme_assistente`.
 
 Todas as tasks são **idempotentes**: rodar o job de novo atualiza os recursos sem duplicá-los.
 
@@ -109,7 +116,9 @@ GRANT EXECUTE ON FUNCTION <catalog>.<schema>.pontuar_publico_campanha TO `crm-ca
 Conceda também:
 
 - **CAN QUERY** no endpoint `acme-campaign-success` (Serving → endpoint → Permissions), porque o `ai_query` roda com a identidade de quem pergunta.
-- **CAN RUN** no Genie Agent e **CAN USE** no SQL Warehouse.
+- **CAN RUN** nos dois Genie Agents e **CAN USE** no SQL Warehouse.
+- `EXECUTE` em `minha_carteira` e `quem_sou_eu`, e uma linha em `acesso_carteira` com a carteira do usuário ou do grupo. **Sem linha, o usuário não vê nenhum cliente** (doc 07).
+- Para o app: **CAN USE** no app `acme-crm-assistente`. Para o Supervisor: **CAN QUERY** no agente.
 
 ## 7. Limpeza
 
@@ -118,4 +127,4 @@ databricks bundle destroy -t dev --profile acme      # remove o schema (tabelas,
 databricks serving-endpoints delete acme-campaign-success --profile acme
 ```
 
-Remova o Genie Agent e o Supervisor pela UI, ou com `databricks genie trash-space <id>` e `databricks supervisor-agents delete-supervisor-agent supervisor-agents/<id>`.
+`bundle destroy` também remove o app. Remova os Genie Agents e o Supervisor pela UI, ou com `databricks genie trash-space <id>` e `databricks supervisor-agents delete-supervisor-agent supervisor-agents/<id>`.

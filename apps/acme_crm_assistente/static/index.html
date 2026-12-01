@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ACME Bank - Assistente de CRM</title>
+<style>
+  :root { --fundo:#f6f7f9; --card:#fff; --borda:#dde1e6; --texto:#1b1f24; --suave:#5c6670; --acento:#0b5cad; --erro:#b42318; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--fundo); color:var(--texto); }
+  header { padding:16px 24px; background:var(--card); border-bottom:1px solid var(--borda); display:flex; justify-content:space-between; align-items:center; gap:16px; flex-wrap:wrap; }
+  h1 { font-size:18px; margin:0; }
+  main { max-width:1100px; margin:0 auto; padding:20px 24px; display:grid; grid-template-columns: 1fr 380px; gap:20px; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  .card { background:var(--card); border:1px solid var(--borda); border-radius:8px; padding:16px; }
+  .rotulo { font-size:12px; color:var(--suave); text-transform:uppercase; letter-spacing:.04em; margin-bottom:6px; }
+  textarea { width:100%; min-height:84px; padding:10px; border:1px solid var(--borda); border-radius:6px; font:inherit; resize:vertical; }
+  select, button { font:inherit; padding:8px 12px; border-radius:6px; border:1px solid var(--borda); background:#fff; }
+  button.primario { background:var(--acento); color:#fff; border-color:var(--acento); cursor:pointer; }
+  button:disabled { opacity:.5; cursor:wait; }
+  .linha { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-top:10px; }
+  .exemplos button { font-size:13px; padding:4px 8px; cursor:pointer; background:#eef3f9; border-color:#cfdbe8; }
+  #resposta { white-space:pre-wrap; margin-top:8px; }
+  .passo { border-left:3px solid var(--acento); padding:6px 10px; margin:8px 0; background:#f9fafb; font-size:13px; }
+  .passo.erro { border-color:var(--erro); }
+  .passo code { font-size:12px; word-break:break-word; }
+  .passo pre { white-space:pre-wrap; max-height:160px; overflow:auto; margin:4px 0 0; font-size:12px; color:var(--suave); }
+  #identidade dt { font-size:12px; color:var(--suave); margin-top:8px; }
+  #identidade dd { margin:0; word-break:break-word; font-family:ui-monospace, monospace; font-size:13px; }
+  .status { color:var(--suave); font-size:13px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>ACME Bank · Assistente de CRM</h1>
+  <span class="status" id="quem">Identificando usuário…</span>
+</header>
+<main>
+  <section>
+    <div class="card">
+      <div class="rotulo">Pergunta</div>
+      <textarea id="pergunta" placeholder="Ex.: Quantos clientes Prime tenho e qual a previsão de Investimento CDB via WhatsApp para eles?"></textarea>
+      <div class="linha">
+        <label for="modo">Modo</label>
+        <select id="modo">
+          <option value="orquestrador">Orquestrador MCP: Genie One + Genie Agents + Model Serving</option>
+          <option value="orquestrador_sem_genie_one">Orquestrador MCP sem Genie One (100% Brazil South)</option>
+          <option value="genie_one">Genie One via MCP (ele escolhe o Genie Agent)</option>
+          <option value="supervisor">Supervisor Agent (Agent Bricks)</option>
+        </select>
+        <button class="primario" id="enviar">Perguntar</button>
+      </div>
+      <div class="linha exemplos" id="exemplos"></div>
+    </div>
+    <div class="card" style="margin-top:16px">
+      <div class="rotulo">Resposta <span class="status" id="tempo"></span></div>
+      <div id="resposta" class="status">Faça uma pergunta.</div>
+    </div>
+  </section>
+  <aside>
+    <div class="card">
+      <div class="rotulo">Identidade ponta a ponta</div>
+      <dl id="identidade"><dd class="status">Carregando…</dd></dl>
+      <button id="recarregar" style="margin-top:10px">Verificar de novo</button>
+    </div>
+    <div class="card" style="margin-top:16px">
+      <div class="rotulo">Passos (tools chamadas com o seu token)</div>
+      <div id="passos" class="status">Nenhum ainda.</div>
+    </div>
+  </aside>
+</main>
+<script>
+const EXEMPLOS = [
+  "Quem sou eu e qual a minha carteira?",
+  "Quantos clientes Prime tenho por UF e qual a penetração de investimento entre eles?",
+  "Quantos clientes Prime tenho e qual a previsão de sucesso de Investimento CDB via WhatsApp para eles?",
+  "Quais clientes de alta renda ainda não têm investimento e qual a previsão de uma campanha de Investimento CDB por Push App para esse público?",
+];
+const $ = (id) => document.getElementById(id);
+let conversa = null;
+
+function esc(s) { return String(s ?? "").replace(/[&<>]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;"}[c])); }
+
+async function carregarIdentidade() {
+  $("identidade").innerHTML = '<dd class="status">Carregando…</dd>';
+  try {
+    const r = await fetch("/api/identidade");
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.detail || r.statusText);
+    $("quem").textContent = "Conectado como " + d.databricks_current_user;
+    $("identidade").innerHTML = [
+      ["Origem do token", d.origem_token],
+      ["Header x-forwarded-email (o que o app recebe)", d.header_x_forwarded_email || "-"],
+      ["current_user.me() com o token (Databricks)", d.databricks_current_user],
+      ["quem_sou_eu() no Unity Catalog (via SQL)", d.unity_catalog_quem_sou_eu],
+    ].map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("");
+  } catch (e) {
+    $("identidade").innerHTML = `<dd style="color:var(--erro)">${esc(e.message)}</dd>`;
+  }
+}
+
+function renderPassos(passos) {
+  if (!passos.length) { $("passos").textContent = "Nenhum ainda."; return; }
+  $("passos").innerHTML = passos.map(p => `
+    <div class="passo ${p.erro ? "erro" : ""}">
+      <strong>${esc(p.tool)}</strong> ${p.segundos ? `<span class="status">${p.segundos}s</span>` : ""}<br>
+      <code>${esc(JSON.stringify(p.argumentos))}</code>
+      ${p.resultado ? `<pre>${esc(p.resultado)}</pre>` : ""}
+    </div>`).join("");
+}
+
+async function perguntar() {
+  const pergunta = $("pergunta").value.trim();
+  if (!pergunta) return;
+  const modo = $("modo").value;
+  $("enviar").disabled = true;
+  $("resposta").className = "status"; $("resposta").textContent = "Executando…";
+  renderPassos([]);
+  try {
+    const r = await fetch("/api/perguntar", { method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({ pergunta, modo, conversation_id: modo === "genie_one" ? conversa : null }) });
+    const { id, detail } = await r.json();
+    if (!r.ok) throw new Error(detail || r.statusText);
+    while (true) {
+      await new Promise(ok => setTimeout(ok, 1500));
+      const t = await (await fetch("/api/tarefas/" + id)).json();
+      renderPassos(t.passos || []);
+      $("tempo").textContent = `· ${t.segundos}s · ${t.usuario || ""}`;
+      if (t.status === "concluido") {
+        $("resposta").className = ""; $("resposta").textContent = t.resposta;
+        if (t.conversation_id) conversa = t.conversation_id;
+        break;
+      }
+      if (t.status === "erro") throw new Error(t.erro);
+    }
+  } catch (e) {
+    $("resposta").className = ""; $("resposta").innerHTML = `<span style="color:var(--erro)">${esc(e.message)}</span>`;
+  } finally {
+    $("enviar").disabled = false;
+  }
+}
+
+EXEMPLOS.forEach(q => {
+  const b = document.createElement("button"); b.textContent = q;
+  b.onclick = () => { $("pergunta").value = q; };
+  $("exemplos").appendChild(b);
+});
+$("enviar").onclick = perguntar;
+$("recarregar").onclick = carregarIdentidade;
+$("modo").onchange = () => { conversa = null; };
+carregarIdentidade();
+</script>
+</body>
+</html>

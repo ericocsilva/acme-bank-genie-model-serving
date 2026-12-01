@@ -5,7 +5,8 @@ resources:
       description: >-
         Gera dados fictícios de CRM, treina e registra o modelo de sucesso de
         campanha, publica o endpoint de Model Serving, cria as funções SQL
-        (ai_query), cria/atualiza o Genie Agent e, opcionalmente, o Supervisor Agent.
+        (ai_query), aplica a segurança por carteira (row filter + máscara), cria/atualiza
+        os Genie Agents especializados e, opcionalmente, o Supervisor Agent.
       max_concurrent_runs: 1
       timeout_seconds: 5400
       parameters:
@@ -21,6 +22,12 @@ resources:
           default: ${var.warehouse_id}
         - name: genie_title
           default: ${var.genie_title}
+        - name: genie_title_carteira
+          default: ${var.genie_title_carteira}
+        - name: principal_restrito
+          default: ${var.principal_restrito}
+        - name: uf_restrita
+          default: ${var.uf_restrita}
         - name: create_supervisor
           default: ${var.create_supervisor}
         - name: supervisor_name
@@ -63,12 +70,19 @@ resources:
             python_file: ../src/04_criar_funcoes.py
             parameters: ["{{job.parameters.catalog}}", "{{job.parameters.schema}}", "{{job.parameters.model_endpoint_name}}"]
 
-        - task_key: criar_genie_agent
+        - task_key: aplicar_seguranca
           depends_on: [{task_key: criar_funcoes}]
           environment_key: default
           spark_python_task:
+            python_file: ../src/04b_seguranca_carteira.py
+            parameters: ["{{job.parameters.catalog}}", "{{job.parameters.schema}}", "{{job.parameters.principal_restrito}}", "{{job.parameters.uf_restrita}}", "{{job.parameters.model_endpoint_name}}"]
+
+        - task_key: criar_genie_agent
+          depends_on: [{task_key: aplicar_seguranca}]
+          environment_key: default
+          spark_python_task:
             python_file: ../src/05_criar_genie_agent.py
-            parameters: ["{{job.parameters.catalog}}", "{{job.parameters.schema}}", "{{job.parameters.warehouse_id}}", "{{job.parameters.genie_title}}"]
+            parameters: ["{{job.parameters.catalog}}", "{{job.parameters.schema}}", "{{job.parameters.warehouse_id}}", "{{job.parameters.genie_title}}", "{{job.parameters.genie_title_carteira}}", "{{job.parameters.principal_restrito}}"]
 
         - task_key: supervisor_habilitado
           depends_on: [{task_key: criar_genie_agent}]
@@ -82,4 +96,4 @@ resources:
           environment_key: default
           spark_python_task:
             python_file: ../src/06_criar_supervisor.py
-            parameters: ["{{job.parameters.catalog}}", "{{job.parameters.schema}}", "{{job.parameters.genie_title}}", "{{job.parameters.supervisor_name}}"]
+            parameters: ["{{job.parameters.catalog}}", "{{job.parameters.schema}}", "{{job.parameters.genie_title}}", "{{job.parameters.genie_title_carteira}}", "{{job.parameters.supervisor_name}}"]

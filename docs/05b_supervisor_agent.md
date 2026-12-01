@@ -2,6 +2,8 @@
 
 > ⚠️ **Azure Brazil South:** o Supervisor Agent só funciona com **Cross-Geo processing** habilitado, e a documentação o marca como *legacy* ("not recommended for new systems"). Ver doc 06.
 
+> Desde a última revisão, a demo registra **dois** Genie Agents especializados (`genie_campanhas` e `genie_carteira`) e a função `quem_sou_eu`. A execução com os dois especialistas e a comparação com Genie One e um orquestrador próprio estão no [doc 08](08_genie_one_e_agentes_especializados.md). Para saber como o Supervisor propaga a identidade do usuário, veja o [doc 07](07_identidade_ponta_a_ponta.md).
+
 O Supervisor Agent é a forma **low-code** de orquestrar vários agentes e tools. Na demo, ele é criado pela task `criar_supervisor` (`src/06_criar_supervisor.py`), que só roda com `create_supervisor: "true"`.
 
 ## 1. Arquitetura

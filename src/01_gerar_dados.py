@@ -133,6 +133,12 @@ COMENTARIOS = {
     "campanhas": "ACME Bank - campanhas de CRM históricas (produto, canal, período) e resultado agregado.",
     "historico_contatos": "ACME Bank - cada contato feito em uma campanha e se o cliente converteu (1) ou não (0).",
 }
+if spark.catalog.tableExists(f"{catalog}.{schema}.clientes"):
+    # O row filter e a máscara (task aplicar_seguranca) são reaplicados depois.
+    # Removê-los antes garante que o overwrite enxergue e reescreva a tabela inteira.
+    spark.sql(f"ALTER TABLE `{catalog}`.`{schema}`.clientes DROP ROW FILTER")
+    spark.sql(f"ALTER TABLE `{catalog}`.`{schema}`.clientes ALTER COLUMN nome DROP MASK")
+
 for nome, df in [("clientes", clientes), ("campanhas", campanhas), ("historico_contatos", contatos)]:
     tabela = f"`{catalog}`.`{schema}`.`{nome}`"
     spark.createDataFrame(df).write.mode("overwrite").option("overwriteSchema", "true").saveAsTable(tabela)

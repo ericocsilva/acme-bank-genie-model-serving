@@ -11,6 +11,10 @@
 
 Qualquer agente compatível com MCP descobre essas tools com `tools/list` e as chama com `tools/call`. Isso vale para um agente LangGraph, o OpenAI Agents SDK, um agente publicado no Model Serving, o próprio front do banco ou ferramentas como Claude e Cursor.
 
+> **Próximo passo:** este doc usa **um** Genie Agent. Para uma porta de entrada que escolhe entre Genie Agents especializados (Genie One via MCP ou orquestrador próprio), veja o [doc 08](08_genie_one_e_agentes_especializados.md). Para passar a identidade do usuário a partir de um front, veja o [doc 07](07_identidade_ponta_a_ponta.md).
+>
+> Não confunda os endpoints: `/api/2.0/mcp/genie/<space_id>` (um Genie Agent, usado aqui) continua em Public Preview. O endpoint beta **sem** ID, `/api/2.0/mcp/genie`, era o do Genie One e foi desativado em 30/11/2026. O Genie One agora fica em `system.ai.genie_one_mcp` (Unity Gateway).
+
 ## 1. Pré-requisitos
 
 - Workspace admin: **Settings → Previews → Managed MCP Servers = On**. Sem isso, as chamadas devolvem `NOT_FOUND: Databricks managed MCP servers are not enabled`.
@@ -80,6 +84,7 @@ Recomendação gerada: **priorizar Push App**, com cerca de 59% mais conversões
 ## 5. Observações
 
 - **Genie MCP é assíncrono:** `query_space` pode voltar com `status: ASKING_AI`. O cliente ou o LLM deve chamar `poll_response` com `conversation_id` e `message_id` até concluir. Use timeouts HTTP generosos (o notebook usa 300 s).
-- **Sem histórico de conversa:** o Genie Agent MCP não mantém o contexto entre chamadas. Para follow-ups com contexto, use a Conversation API (doc 04) ou o Supervisor (doc 05b).
+- **Sem histórico de conversa:** o Genie Agent MCP não mantém o contexto entre chamadas. Para follow-ups com contexto, use a Conversation API (doc 04), o Genie One MCP (`conversation_id`, doc 08) ou o Supervisor (doc 05b).
+- **Formato da resposta:** o resultado do `poll_response` vem em `content.queryAttachments[]`, com `query` e `statement_response`. As linhas vêm como `{"values": [{"string_value": ...}]}`. Veja `resumir_genie_agent` em `apps/acme_crm_assistente/acme_agente.py`.
 - **Funções escalares** (`prever_sucesso_campanha_json`) dão respostas mais simples de interpretar pelo LLM do que *table-valued functions*.
 - **Governança:** estes endpoints MCP de workspace **não passam pelo Unity Gateway** (sem tracing, grants ou policies de MCP). Os controles são as permissões dos recursos subjacentes.

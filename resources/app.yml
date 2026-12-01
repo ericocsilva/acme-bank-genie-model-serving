@@ -1,0 +1,33 @@
+# Caminho D: Databricks App com user authorization (on-behalf-of-user).
+# O app não recebe nenhum recurso de dados para o service principal dele.
+# Tudo é acessado com o token do usuário (x-forwarded-access-token), reduzido
+# aos escopos abaixo. Ver docs/07_identidade_ponta_a_ponta.md.
+resources:
+  apps:
+    acme_assistente:
+      name: ${var.app_name}
+      description: "ACME Bank - assistente de CRM que chama Genie One, Genie Agents e Model Serving com a identidade do usuário."
+      source_code_path: ../apps/acme_crm_assistente
+      user_api_scopes:
+        - model-serving   # LLM orquestrador e endpoint do Supervisor
+        - genie           # Genie Agents (API e MCP /api/2.0/mcp/genie/...)
+        - ai-gateway      # Genie One MCP (system.ai.genie_one_mcp, Unity Gateway)
+        - sql             # funções UC via Statement Execution API (o UC Functions MCP exige
+                          # o escopo unity-catalog, que Databricks Apps não aceita)
+      config:
+        command: ["python", "app.py"]
+        env:
+          - name: ACME_CATALOG
+            value: ${var.catalog}
+          - name: ACME_SCHEMA
+            value: ${resources.schemas.acme_crm.name}
+          - name: ACME_GENIE_CAMPANHAS
+            value: ${var.genie_title}
+          - name: ACME_GENIE_CARTEIRA
+            value: ${var.genie_title_carteira}
+          - name: ACME_LLM_ENDPOINT
+            value: ${var.llm_endpoint}
+          - name: ACME_WAREHOUSE_ID
+            value: ${var.warehouse_id}
+          - name: ACME_SUPERVISOR_NAME
+            value: ${var.supervisor_name}

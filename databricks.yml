@@ -24,8 +24,28 @@ variables:
       Cross-Geo processing habilitado; use "false" para manter 100% na região.
     default: "false"
   genie_title:
-    description: Título do Genie Agent criado pela demo.
+    description: Título do Genie Agent especialista em campanhas (chama o Model Serving).
     default: ACME CRM - Campanhas
+  genie_title_carteira:
+    description: Título do Genie Agent especialista em carteira e relacionamento.
+    default: ACME CRM - Carteira e Relacionamento
+  principal_restrito:
+    description: >-
+      (Opcional) Usuário (e-mail), service principal (application id) ou grupo
+      que verá só a carteira uf_restrita. Usado para demonstrar a identidade
+      ponta a ponta (doc 07). Vazio = só o dono da demo, com acesso total.
+    default: ""
+  uf_restrita:
+    description: UF da carteira do principal_restrito.
+    default: RJ
+  llm_endpoint:
+    description: >-
+      Endpoint do LLM orquestrador do app (caminho D). Em Brazil South sem
+      Cross-Geo, use provisioned throughput ou external model na região.
+    default: databricks-claude-sonnet-4-5
+  app_name:
+    description: Nome do Databricks App (assistente com identidade do usuário).
+    default: acme-crm-assistente
   supervisor_name:
     description: Nome do Supervisor Agent (único no workspace).
     default: ACME CRM Supervisor de Campanhas

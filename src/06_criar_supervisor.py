@@ -1,8 +1,15 @@
-"""(Opcional) Cria o Supervisor Agent (Agent Bricks) que orquestra:
-  - o Genie Agent "ACME CRM - Campanhas" (tool genie_space), e
-  - a função prever_sucesso_campanha_json (tool uc_function), que chama o Model Serving.
-    Essa tool só é criada se o preview "Managed MCP Servers" estiver habilitado; sem ela,
-    o Supervisor pede a previsão ao próprio Genie Agent, que tem a função como SQL function.
+"""(Opcional) Cria o Supervisor Agent (Agent Bricks) que orquestra dois Genie Agents
+especializados e as funções do Unity Catalog:
+  - genie_campanhas (genie_space): campanhas + previsão com o modelo no Model Serving.
+  - genie_carteira  (genie_space): carteira, penetração de produtos e cross-sell.
+  - prever_sucesso_campanha (uc_function): prever_sucesso_campanha_json -> ai_query -> Model Serving.
+  - quem_sou_eu (uc_function): identidade propagada (on-behalf-of-user) até o Unity Catalog.
+    As tools uc_function só são criadas se o preview "Managed MCP Servers" estiver habilitado;
+    sem elas, o Supervisor pede a previsão ao genie_campanhas, que tem a função como SQL function.
+
+Identidade: o Supervisor chama cada sub-agente e cada função com a identidade de quem
+pergunta. O usuário final precisa de acesso a cada sub-agente (CAN RUN nos Genie Agents,
+EXECUTE nas funções) e os row filters do Unity Catalog valem por usuário (doc 07).
 
 ATENÇÃO (Azure Brazil South): o Supervisor Agent usa modelos de fundação
 servidos fora da Geo do Brasil, então só funciona com "Cross-Geo processing"
@@ -14,7 +21,7 @@ import sys
 
 from databricks.sdk import WorkspaceClient
 
-catalog, schema, genie_title, name = sys.argv[1:5]
+catalog, schema, genie_title, genie_title_carteira, name = sys.argv[1:6]
 fq = f"{catalog}.{schema}"
 w = WorkspaceClient()
 API = "/api/2.1/supervisor-agents"
@@ -33,18 +40,24 @@ def find_genie_space(title: str) -> str:
 
 
 space_id = find_genie_space(genie_title)
+space_id_carteira = find_genie_space(genie_title_carteira)
 
-DESCRICAO = "ACME Bank - orquestra o Genie Agent de CRM e o modelo de sucesso de campanha (Model Serving)."
+DESCRICAO = "ACME Bank - orquestra os Genie Agents de Campanhas e de Carteira e o modelo de sucesso de campanha (Model Serving)."
 INSTRUCOES = """Você coordena o time de campanhas de CRM do ACME Bank. Responda em português.
-1. Perguntas sobre clientes, perfis, contagens e campanhas passadas: use a tool genie_crm.
-2. Previsão ou simulação de sucesso de campanha: identifique produto, canal e filtros do público
+Você tem dois especialistas (Genie Agents). Divida a pergunta e mande cada parte ao especialista certo:
+1. genie_carteira: perfil da carteira, contagens de clientes, penetração de produtos (cartão, investimento,
+   seguro), engajamento digital e oportunidades de cross-sell.
+2. genie_campanhas: campanhas passadas, taxas históricas e PREVISÃO de sucesso de campanhas.
+3. Previsão ou simulação de sucesso de campanha: identifique produto, canal e filtros do público
    (segmento, uf, faixa de idade, faixa de renda, engajamento digital mínimo).
    - Se a tool prever_sucesso_campanha estiver disponível, chame-a com esses parâmetros.
-   - Caso contrário, peça ao genie_crm: "preveja o sucesso de uma campanha de <produto> via <canal> para <público>".
-     O Genie Agent usa a função prever_sucesso_campanha, que chama o modelo no Model Serving.
+   - Caso contrário, peça ao genie_campanhas: "preveja o sucesso de uma campanha de <produto> via <canal> para <público>".
    Se faltarem produto ou canal, pergunte ao usuário.
-3. Nunca escreva nem execute código e nunca invente endpoints, URLs ou tokens. Use somente as tools listadas.
-4. Sempre apresente: tamanho do público, taxa prevista (%), conversões esperadas, taxa histórica e veredito.
+4. "Quem sou eu", "qual a minha carteira" ou resultados menores que o esperado: use quem_sou_eu (se disponível)
+   ou pergunte ao genie_carteira "quem sou eu e qual a minha carteira?". Os dados respeitam a carteira de quem
+   pergunta; explique isso quando o público vier reduzido.
+5. Nunca escreva nem execute código e nunca invente endpoints, URLs ou tokens. Use somente as tools listadas.
+6. Em previsões, sempre apresente: tamanho do público, taxa prevista (%), conversões esperadas, taxa histórica e veredito.
 Produtos: Cartão Platinum, Crédito Pessoal, Seguro de Vida, Investimento CDB, Consórcio Auto.
 Canais: Email, SMS, Push App, WhatsApp, Gerente."""
 
@@ -70,12 +83,19 @@ if isinstance(tools, dict):
 ja_existem = {t["name"].rsplit("/", 1)[-1] for t in tools}
 
 TOOLS = {
-    "genie_crm": {
+    "genie_campanhas": {
         "tool_type": "genie_space",
-        "description": "Genie Agent de CRM do ACME Bank: responde perguntas em linguagem natural sobre clientes, "
-                       "perfis, campanhas passadas e taxas históricas, e PREVÊ o sucesso de campanhas usando o "
-                       "modelo publicado no Model Serving (função prever_sucesso_campanha).",
+        "description": "Especialista em CAMPANHAS do ACME Bank: campanhas passadas, taxas históricas por produto e "
+                       "canal, e PREVISÃO do sucesso de campanhas com o modelo publicado no Model Serving "
+                       "(função prever_sucesso_campanha). Também lista os melhores alvos de um público.",
         "genie_space": {"id": space_id},
+    },
+    "genie_carteira": {
+        "tool_type": "genie_space",
+        "description": "Especialista em CARTEIRA E RELACIONAMENTO do ACME Bank: perfil dos clientes, contagens, "
+                       "penetração de cartão/investimento/seguro, engajamento digital e oportunidades de cross-sell. "
+                       "Não faz previsões de campanha.",
+        "genie_space": {"id": space_id_carteira},
     },
 }
 
@@ -104,9 +124,15 @@ if managed_mcp_habilitado():
                        "Passe apenas os filtros pedidos pelo usuário; omita os demais. Retorna JSON.",
         "uc_function": {"name": f"{fq}.prever_sucesso_campanha_json"},
     }
+    TOOLS["quem_sou_eu"] = {
+        "tool_type": "uc_function",
+        "description": "Retorna JSON com o usuário que está perguntando (identidade propagada até o Unity Catalog), "
+                       "as UFs da carteira dele e quantos clientes ele pode ver. Sem parâmetros.",
+        "uc_function": {"name": f"{fq}.quem_sou_eu"},
+    }
 else:
     print("AVISO: tool uc_function não criada; habilite 'Managed MCP Servers' (Admin > Previews) e rode de novo. "
-          "As previsões seguem funcionando via genie_crm.")
+          "As previsões seguem funcionando via genie_campanhas.")
 
 for tool_id in ja_existem - set(TOOLS):
     w.api_client.do("DELETE", f"/api/2.1/{parent}/tools/{tool_id}")
@@ -121,3 +147,12 @@ for tool_id, spec in TOOLS.items():
 
 final = w.api_client.do("GET", f"/api/2.1/{parent}")
 print("Endpoint do Supervisor:", final.get("endpoint_name"))
+
+# Tag no endpoint: o Databricks App acha o Supervisor só com o escopo model-serving.
+# A API /api/2.1/supervisor-agents exige o escopo supervisor-agents, que Apps não aceita.
+try:
+    w.api_client.do("PATCH", f"/api/2.0/serving-endpoints/{final['endpoint_name']}/tags",
+                    body={"add_tags": [{"key": "acme_supervisor", "value": name}]})
+    print(f"Tag acme_supervisor={name} aplicada ao endpoint")
+except Exception as e:  # noqa: BLE001 - o endpoint pode ainda estar sendo criado
+    print(f"AVISO: tag não aplicada ({str(e)[:160]}); rode a task de novo quando o endpoint estiver READY.")
