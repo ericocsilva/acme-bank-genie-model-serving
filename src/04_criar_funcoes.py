@@ -1,6 +1,6 @@
 """Cria as funções SQL do Unity Catalog que chamam o modelo via ai_query.
 
-Essas funções são a "ponte" entre o Genie Agent e o Model Serving:
+Essas funções são a "ponte" entre os agentes e o Model Serving:
   - prever_sucesso_campanha : recebe a definição do público (filtros) + produto
     + canal, pontua cada cliente no endpoint e devolve a previsão agregada.
   - pontuar_publico_campanha: mesmos filtros, devolve os N clientes com maior
@@ -8,8 +8,11 @@ Essas funções são a "ponte" entre o Genie Agent e o Model Serving:
   - prever_sucesso_campanha_json: versão escalar (JSON) da previsão, usada como
     tool pelo Supervisor Agent e pelo MCP de funções.
 
-As mesmas funções são reaproveitadas como tool pelo Supervisor Agent e pelo
-MCP gerenciado de funções do Unity Catalog.
+As mesmas funções são reaproveitadas pelo Genie Agent de Campanhas (SQL
+functions), pelo Supervisor Agent (uc_function), pelo MCP gerenciado de funções
+do Unity Catalog e pelo Databricks App (SQL com o token do usuário).
+Todas rodam com a identidade de quem pergunta: o row filter de clientes
+(task aplicar_seguranca) limita o público pontuado à carteira do usuário.
 """
 import sys
 

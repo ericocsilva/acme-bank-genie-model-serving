@@ -82,9 +82,7 @@ databricks bundle run acme_setup -t brazil --profile acme-br
 
 ## 5. O que o job `acme_setup` faz
 
-```text
-gerar_dados ─► treinar_modelo ─► publicar_endpoint ─► criar_funcoes ─► aplicar_seguranca ─► criar_genie_agent ─► [create_supervisor?] ─► criar_supervisor
-```
+![Tasks do job acme_setup, em ordem](images/job_setup.png)
 
 | Task | Script | Resultado |
 |---|---|---|
@@ -99,6 +97,12 @@ gerar_dados ─► treinar_modelo ─► publicar_endpoint ─► criar_funcoes 
 O Databricks App (`resources/app.yml`) é criado pelo `bundle deploy`. Para publicar o código e iniciar o app, rode `databricks bundle run acme_assistente`.
 
 Todas as tasks são **idempotentes**: rodar o job de novo atualiza os recursos sem duplicá-los.
+
+Para rodar só uma parte do job, use `--only`. Por exemplo, para pular dados, modelo e endpoint:
+
+```bash
+databricks bundle run acme_setup --only "criar_funcoes+" --profile acme
+```
 
 > **Por que o Genie Agent e o endpoint são criados pelo job, e não como recursos do bundle?** O bundle suporta `genie_spaces` e `model_serving_endpoints`. Porém o Genie exige que as tabelas já existam, e o endpoint exige uma versão de modelo registrada. No primeiro deploy nenhum dos dois existe ainda. Criar esses recursos no job mantém o fluxo em um único `deploy` + `run`. Depois do primeiro setup, você pode trazê-los para o bundle com `databricks bundle generate genie-space --existing-id <id>`, se preferir.
 

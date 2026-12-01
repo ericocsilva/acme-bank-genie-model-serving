@@ -1,6 +1,6 @@
-# ACME Bank - Genie Agent chamando Model Serving (via SQL, MCP e Supervisor Agent)
+# ACME Bank - Genie Agents chamando Model Serving, com identidade ponta a ponta (SQL, MCP, Genie One, Supervisor e App)
 
-Demo de um **CRM agêntico**. O time de campanhas descreve um público em linguagem natural, e o **Genie Agent** monta esse público e chama um **modelo de propensão publicado no Model Serving** para prever se a campanha vai dar certo. O fluxo dispensa front customizado, polling e MCP customizado.
+Demo de um **CRM agêntico**. O time de campanhas descreve um público em linguagem natural, e um **Genie Agent** monta esse público e chama um **modelo de propensão publicado no Model Serving** para prever se a campanha vai dar certo. O fluxo dispensa polling no front, MCP customizado e service principal: cada consulta roda com a identidade do analista.
 
 A demo responde às perguntas em aberto:
 
@@ -13,42 +13,9 @@ Todos os dados são **fictícios**.
 
 ## Arquitetura
 
-```mermaid
-flowchart LR
-  U[Analista de CRM] -->|pergunta em linguagem natural| G
+![Arquitetura da demo: quatro caminhos de entrada, Genie One e dois Genie Agents especialistas, Unity Catalog com row filter por carteira e Model Serving](docs/images/arquitetura.png)
 
-  subgraph A["Caminho A · Genie Agent (nativo em Brazil South)"]
-    G[Genie Agent<br/>ACME CRM - Campanhas] -->|SQL| T[(clientes · campanhas<br/>historico_contatos)]
-    G -->|SQL function| F[prever_sucesso_campanha<br/>pontuar_publico_campanha]
-  end
-
-  F -->|ai_query| MS[Model Serving<br/>acme-campaign-success<br/>CPU · scale-to-zero]
-  MS --- UC[(UC Model<br/>modelo_sucesso_campanha@champion)]
-
-  subgraph B["Caminho B · Agente próprio via MCP gerenciado"]
-    AG[Agente / front próprio<br/>notebook demo_mcp_agent] -->|MCP| M1[Genie Agent MCP<br/>/api/2.0/mcp/genie/id]
-    AG -->|MCP| M2[UC Functions MCP<br/>/api/2.0/mcp/functions/...]
-  end
-  M1 --> G
-  M2 --> F
-
-  subgraph C["Caminho C · Supervisor Agent (Cross-Geo em Brazil South)"]
-    S[Supervisor Agent] -->|tool genie_space| G
-    S -->|tool genie_space| G2
-    S -->|tool uc_function| F
-  end
-
-  subgraph D["Caminho D · Databricks App com a identidade do usuário (OBO)"]
-    APP[acme-crm-assistente<br/>x-forwarded-access-token] -->|MCP| G1[Genie One MCP<br/>system.ai.genie_one_mcp]
-    APP -->|MCP| M1
-    APP -->|SQL| F
-    APP -->|invocations| S
-  end
-  G1 -->|escolhe o especialista| G
-  G1 -->|escolhe o especialista| G2[Genie Agent<br/>ACME CRM - Carteira e Relacionamento]
-  G2 -->|SQL| T
-  T -.-|row filter + máscara por usuário| RLS[acesso_carteira]
-```
+Fonte do diagrama: [`docs/images/src/arquitetura.mmd`](docs/images/src/arquitetura.mmd). Para regenerar as imagens, veja [`docs/images/README.md`](docs/images/README.md).
 
 | Caminho | Para quem | Brazil South sem Cross-Geo | Doc |
 |---|---|---|---|
@@ -104,5 +71,6 @@ src/
   notebooks/demo_mcp_agent.py  # demo do caminho B (MCP)
   notebooks/demo_genie_one_orquestrador.py  # Genie One + especialistas (doc 08)
 apps/acme_crm_assistente/      # app FastAPI: identidade do usuário de ponta a ponta
-docs/                          # passo a passo
+docs/                          # passo a passo (pt-BR)
+  images/                      # diagramas PNG + fontes Mermaid (src/)
 ```

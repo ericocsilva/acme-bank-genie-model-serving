@@ -9,6 +9,8 @@ A demo cria dois especialistas:
 | **ACME CRM - Campanhas** | Campanhas passadas, taxas históricas, **previsão** com o modelo do Model Serving | `prever_sucesso_campanha`, `pontuar_publico_campanha`, `minha_carteira` |
 | **ACME CRM - Carteira e Relacionamento** | Perfil da carteira, penetração de cartão/investimento/seguro, engajamento, cross-sell | `minha_carteira` |
 
+![Três orquestradores chamando os dois Genie Agents especialistas e a função de previsão](images/orquestrador_especialistas.png)
+
 O orquestrador pode ser escolhido entre três opções, e todas usam a identidade do usuário (doc 07):
 
 | Orquestrador | Como chama os especialistas | Quando usar | Brazil South |

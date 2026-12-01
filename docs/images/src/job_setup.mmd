@@ -1,0 +1,11 @@
+flowchart LR
+  D[gerar_dados<br/>tabelas fictícias] --> M[treinar_modelo<br/>UC @champion]
+  M --> E[publicar_endpoint<br/>acme-campaign-success]
+  E --> F[criar_funcoes<br/>ai_query]
+  F --> S[aplicar_seguranca<br/>row filter + máscara<br/>quem_sou_eu]
+  S --> G[criar_genie_agent<br/>Campanhas + Carteira]
+  G --> C{create_supervisor?}
+  C -->|true| SUP[criar_supervisor<br/>2 Genie Agents + funções]
+  C -->|false| FIM([fim])
+  SUP --> FIM
+  APP[[bundle run acme_assistente<br/>Databricks App]] -.->|usa| G

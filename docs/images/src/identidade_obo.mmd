@@ -1,0 +1,24 @@
+sequenceDiagram
+  autonumber
+  actor A as Analista (gerente RJ)
+  participant P as Databricks Apps<br/>(proxy + SSO)
+  participant APP as acme-crm-assistente
+  participant L as LLM orquestrador<br/>(Model Serving)
+  participant G as Genie Agent MCP
+  participant UC as Unity Catalog<br/>(row filter + máscara)
+  participant MS as Model Serving<br/>acme-campaign-success
+
+  A->>P: login SSO + consentimento dos escopos
+  P->>APP: requisição + x-forwarded-access-token<br/>(token do usuário, só model-serving · genie · ai-gateway · sql)
+  Note over APP: WorkspaceClient(token=..., auth_type="pat")<br/>um cliente por requisição, sem service principal
+  APP->>L: chat + tools (token do usuário)
+  L-->>APP: tool_call consultar_genie_carteira
+  APP->>G: query_space / poll_response (token do usuário)
+  G->>UC: SQL como o usuário
+  UC-->>G: só clientes do RJ · nomes mascarados
+  APP->>UC: SELECT prever_sucesso_campanha_json(...) (token do usuário)
+  UC->>MS: ai_query com o público do RJ (CAN QUERY do usuário)
+  MS-->>UC: probabilidades
+  UC-->>APP: previsão do público da carteira
+  APP-->>A: resposta + passos + quem_sou_eu()
+  Note over UC: Query History e system.access.audit<br/>registram o analista, não o app

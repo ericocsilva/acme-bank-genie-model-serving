@@ -1,0 +1,40 @@
+flowchart TB
+  U([Analista de CRM · identidade própria em todos os caminhos])
+
+  subgraph E["Entrada"]
+    direction LR
+    A["A · UI / API do Genie<br/>nativo em Brazil South"]
+    B["B · Notebook<br/>MCP gerenciado"]
+    C["C · Supervisor Agent<br/>legacy · Cross-Geo"]
+    D["D · Databricks App<br/>user authorization (OBO)"]
+  end
+
+  subgraph G["Genie"]
+    direction LR
+    G1["Genie One MCP<br/>system.ai.genie_one_mcp"]
+    GK["Genie Agent<br/>Carteira e Relacionamento"]
+    GC["Genie Agent<br/>Campanhas"]
+  end
+
+  subgraph UC["Unity Catalog"]
+    direction LR
+    F["Funções<br/>prever_sucesso_campanha · pontuar_publico_campanha<br/>quem_sou_eu · minha_carteira"]
+    T[("clientes · campanhas · historico_contatos<br/>row filter + máscara por carteira")]
+  end
+
+  MS["Model Serving · acme-campaign-success<br/>CPU · scale-to-zero"]
+
+  U --> A & B & C & D
+  A --> GK & GC
+  B -->|Genie Agent MCP| GC
+  B -->|UC Functions MCP| F
+  C -->|genie_space| GK & GC
+  C -->|uc_function| F
+  D -->|MCP| G1
+  D -->|MCP| GK & GC
+  D -->|SQL| F
+  G1 -.->|escolhe o especialista| GK & GC
+  GK -->|SQL| T
+  GC -->|SQL function| F
+  F --> T
+  F -->|ai_query| MS

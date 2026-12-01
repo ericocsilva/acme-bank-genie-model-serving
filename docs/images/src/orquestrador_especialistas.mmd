@@ -1,0 +1,29 @@
+flowchart TB
+  Q([Pergunta composta:<br/>quantos clientes de alta renda sem investimento<br/>e qual a previsão de CDB por Push App?])
+
+  subgraph O["Orquestradores"]
+    direction LR
+    G1[Genie One MCP<br/>roteamento automático<br/>Cross-Geo em Brazil South]
+    AP[Agente próprio<br/>LLM + tools MCP<br/>recomendado para o front]
+    SV[Supervisor Agent<br/>legacy · Cross-Geo]
+  end
+
+  subgraph E["Genie Agents especialistas"]
+    direction LR
+    GK[Carteira e Relacionamento<br/>perfil · penetração · cross-sell]
+    GC[Campanhas<br/>histórico · previsão · melhores alvos]
+  end
+
+  F[[prever_sucesso_campanha<br/>ai_query]]
+  MS[(Model Serving<br/>acme-campaign-success)]
+
+  Q --> G1 & AP & SV
+  G1 -.->|escolhe por relevância| GK & GC
+  AP -->|consultar_genie_carteira| GK
+  AP -->|consultar_genie_campanhas| GC
+  AP -->|prever_sucesso_campanha| F
+  SV -->|genie_carteira| GK
+  SV -->|genie_campanhas| GC
+  SV -->|uc_function| F
+  GC -->|SQL function| F
+  F --> MS

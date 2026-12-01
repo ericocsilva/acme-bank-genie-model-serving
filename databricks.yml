@@ -20,8 +20,8 @@ variables:
     default: "20000"
   create_supervisor:
     description: >-
-      "true" cria o Supervisor Agent (Agent Bricks). Em Brazil South exige
-      Cross-Geo processing habilitado; use "false" para manter 100% na região.
+      "true" cria o Supervisor Agent (Agent Bricks, legacy). Em Brazil South
+      exige Cross-Geo processing habilitado; use "false" para manter 100% na região.
     default: "false"
   genie_title:
     description: Título do Genie Agent especialista em campanhas (chama o Model Serving).

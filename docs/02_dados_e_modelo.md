@@ -22,6 +22,8 @@ possui_cartao/investimento/seguro
 - **Canais:** Email, SMS, Push App, WhatsApp, Gerente
 - **Segmentos:** Varejo, Exclusive, Prime, Private
 
+Além das três tabelas, a task `aplicar_seguranca` cria `acesso_carteira` (principal → UF). Essa tabela alimenta o **row filter** e a **máscara de nome** de `clientes`. Assim, cada usuário vê só os clientes da sua carteira (doc 07). Quem tem acesso total (`*`) vê os 20.000 clientes e os nomes completos.
+
 A conversão histórica segue uma regra de propensão conhecida, mas escondida do modelo. Por exemplo, Investimento CDB converte mais em alta renda, Seguro de Vida converte mais acima dos 40 anos, e canais digitais funcionam melhor para clientes engajados. Assim, o modelo tem sinal real a aprender.
 
 Explore os dados:
@@ -51,4 +53,4 @@ GROUP BY ALL ORDER BY taxa DESC;
 
 As métricas (AUC de teste ~0,73) ficam no experimento MLflow `/Users/<você>/acme-bank-sucesso-campanha`.
 
-> No ACME Bank real, este passo é substituído pelo modelo que o time de dados já tem. O único requisito é o modelo estar registrado no Unity Catalog com uma assinatura (*signature*). Daí em diante, os passos 03 a 05 são iguais.
+> No ACME Bank real, este passo é substituído pelo modelo que o time de dados já tem. O único requisito é o modelo estar registrado no Unity Catalog com uma assinatura (*signature*). Daí em diante, os passos 03 a 08 são iguais.

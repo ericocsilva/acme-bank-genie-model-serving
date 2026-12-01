@@ -32,7 +32,9 @@ Embrulhando o `ai_query` em uma **função do Unity Catalog**:
 - O Genie Agent usa a função como *trusted asset* (doc 04).
 - O MCP gerenciado de funções do UC expõe a função como tool (doc 05).
 - O Supervisor Agent usa a função como tool `uc_function` (doc 05b).
-- A governança é a do UC (`EXECUTE`) mais a permissão `CAN QUERY` no endpoint.
+- O Databricks App chama a função por SQL com o token do usuário (doc 07).
+- A governança é a do UC (`EXECUTE`) mais a permissão `CAN QUERY` no endpoint, ambas avaliadas para **quem pergunta**.
+- Como a função lê `clientes`, o **row filter por carteira** também vale para o público pontuado: cada usuário só prevê sobre os clientes que pode ver (doc 07).
 
 Esse desenho dispensa o fluxo "CTA no front → gerar SQL → chamar endpoint com SP + Key Vault → polling".
 
@@ -71,7 +73,18 @@ O veredito compara a taxa prevista com a taxa histórica de campanhas com o **me
 
 ### `pontuar_publico_campanha(..., p_top_n)` → N linhas
 
-Recebe os mesmos filtros e devolve os `p_top_n` clientes com maior probabilidade. É a lista de disparo da campanha.
+Recebe os mesmos filtros e devolve os `p_top_n` clientes com maior probabilidade. É a lista de disparo da campanha. Os nomes passam pela máscara de `clientes.nome`.
+
+### `prever_sucesso_campanha_json(...)` → JSON
+
+Versão **escalar** da previsão, para as tools `uc_function` do Supervisor e para o UC Functions MCP, que funcionam melhor com funções escalares.
+
+### Funções de identidade (task `aplicar_seguranca`)
+
+| Função | Retorno | Uso |
+|---|---|---|
+| `quem_sou_eu()` | JSON `{usuario, ufs_carteira, clientes_visiveis}` | *Whoami* governado: prova qual identidade chegou ao Unity Catalog (MCP, Supervisor, App) |
+| `minha_carteira()` | Tabela com as mesmas colunas | SQL function dos dois Genie Agents |
 
 ## 4. Teste no SQL Editor
 
@@ -81,6 +94,8 @@ SELECT * FROM <catalog>.<schema>.prever_sucesso_campanha(
 
 SELECT * FROM <catalog>.<schema>.pontuar_publico_campanha(
   p_produto => 'Seguro de Vida', p_canal => 'Gerente', p_idade_min => 45, p_top_n => 10);
+
+SELECT <catalog>.<schema>.quem_sou_eu();
 ```
 
 > **Dica:** `ai_query` não funciona em SQL Warehouse *classic*. Use um warehouse **serverless**, que também é o recomendado para o Genie, ou um cluster com DBR 15.4+.

@@ -38,6 +38,9 @@ A experiência mais simples para o time de CRM seria um **agente low-code**. Ele
 
 1. **Supervisor Agent** com uma tool `genie_space` e uma tool `uc_function` (ou `serving_endpoint`). Está implementado no job (task `criar_supervisor`) e descrito no doc 05b. Em Brazil South exige Cross-Geo, e a Databricks recomenda usar Genie Agents em novos projetos.
 2. **Genie Agent em Agent mode** acessado pela API REST do Agent mode. Também exige Cross-Geo e está em Beta.
+3. **Genie One** (UI ou MCP `system.ai.genie_one_mcp`) como porta de entrada única, escolhendo entre os Genie Agents especialistas (doc 08). Exige Cross-Geo.
+
+O que roda **sem** Cross-Geo e entrega quase a mesma experiência é o **caminho D no modo "sem Genie One"**: um Databricks App com a identidade do usuário. O LLM orquestrador fica em provisioned throughput ou em um external model na região e chama os Genie Agents especialistas (chat mode, nativo) e o modelo (docs 07 e 08).
 
 ### Como habilitar o Cross-Geo processing
 

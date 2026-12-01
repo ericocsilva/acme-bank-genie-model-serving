@@ -10,8 +10,13 @@
 # MAGIC | Funções do Unity Catalog | `/api/2.0/mcp/functions/{catalog}/{schema}/{funcao}` | `prever_sucesso_campanha_json` → `ai_query` → Model Serving |
 # MAGIC
 # MAGIC Um LLM descobre as tools pelos dois servidores MCP (`tools/list`) e decide quando chamar cada uma.
-# MAGIC É o mesmo padrão que o **Supervisor Agent** implementa de forma low-code (doc 05), e o mesmo que
+# MAGIC É o mesmo padrão que o **Supervisor Agent** implementa de forma low-code (doc 05b), e o mesmo que
 # MAGIC um front próprio pode usar no lugar de chamar a API REST do Genie com polling.
+# MAGIC
+# MAGIC Próximos passos: com **vários** Genie Agents especialistas e o Genie One, veja
+# MAGIC `demo_genie_one_orquestrador` (doc 08). Com a identidade do usuário a partir de um front, veja o app
+# MAGIC `apps/acme_crm_assistente` (doc 07). Todas as chamadas daqui usam o **seu** token: os row filters
+# MAGIC de `clientes` valem para você.
 # MAGIC
 # MAGIC **Pré-requisito:** preview **Managed MCP Servers** habilitado no workspace (Admin → Previews).
 

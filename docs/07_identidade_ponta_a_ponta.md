@@ -4,14 +4,9 @@
 
 **Objetivo:** a identidade do analista deve atravessar **todas** as camadas, do front até a linha da tabela e a chamada ao modelo:
 
-```text
-Analista ──► Databricks App ──► LLM orquestrador (Model Serving)
- (SSO)        user authorization      │
-              x-forwarded-access-token├──► Genie One MCP ─────────┐
-                                      ├──► Genie Agent MCP ───────┼──► SQL com row filter + máscara (current_user())
-                                      ├──► UC Functions MCP ──────┘        └──► ai_query ──► Model Serving (CAN QUERY do usuário)
-                                      └──► Supervisor Agent ──► Genie Agents / funções (como o usuário)
-```
+![Sequência da identidade ponta a ponta: o token do usuário passa pelo app, pelo LLM, pelo Genie Agent MCP e pelo Unity Catalog até o Model Serving](images/identidade_obo.png)
+
+O mesmo token também chega ao **Genie One MCP** (escopo `ai-gateway`) e ao **Supervisor Agent** (escopo `model-serving`), que chama os sub-agentes como o usuário.
 
 Em nenhuma etapa entra um service principal. O que o usuário pode ver é decidido no Unity Catalog, e cada consulta fica registrada no nome dele.
 
